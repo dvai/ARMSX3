@@ -1,0 +1,333 @@
+diff --git a/app/proguard-rules.pro b/app/proguard-rules.pro
+index 37bc4876..aa417b2c 100644
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -10,2 +10,5 @@
+ # Built-in libretro player JNI bridge.
+ -keep class com.savedeck.app.player.SavePlayerNative { *; }
++
++# The ARMSX3 JNI bridge resolves the original class names and static callbacks.
++-keep class com.armsx3.core.** { *; }
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 39e3e6e7..9ce2fb06 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -164,4 +164,9 @@
+             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density"
+             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
++        <activity android:name=".player.Armsx3PlayerActivity"
++            android:exported="false" android:process=":armsx3" android:excludeFromRecents="true"
++            android:launchMode="singleTask" android:taskAffinity="${applicationId}.armsx3"
++            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density"
++            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+         <activity android:name=".player.NdsCompanionScreen$ScreenActivity"
+             android:exported="false" android:process=":player" android:excludeFromRecents="true"
+diff --git a/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java b/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java
+index 032a23ef..44df3589 100644
+--- a/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java
++++ b/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java
+@@ -141,4 +141,33 @@ public final class RetroArchCoreCatalog {
+     public static final String AZAHAR_PLUS = "azaharplus_libretro_android.so";
+ 
++    public static final String ARMSX2 = "armsx2_libretro_android.so";
++
++    public static final String ARMSX3 = "libarmsx3-core.so";
++
++    public static boolean isPs3Platform(String platform) {
++        return switch (lower(platform).replaceAll("[^a-z0-9]", "")) {
++            case "ps3", "sonyps3", "playstation3", "sonyplaystation3" -> true;
++            default -> false;
++        };
++    }
++
++    public static boolean isPs3Image(String filename) {
++        String rom = lower(filename);
++        return endsWithAny(rom, ".iso", ".chd", ".m3u") || rom.equals("eboot.bin")
++                || rom.endsWith("/eboot.bin");
++    }
++
++    public static boolean isPs2Platform(String platform) {
++        return switch (lower(platform).replaceAll("[^a-z0-9]", "")) {
++            case "ps2", "sonyps2", "playstation2", "sonyplaystation2" -> true;
++            default -> false;
++        };
++    }
++
++    private static boolean isPs2Image(String rom) {
++        return endsWithAny(rom, ".elf", ".iso", ".ciso", ".chd", ".cso", ".zso", ".bin", ".mdf",
++                ".nrg", ".dump", ".gz", ".img", ".irx", ".m3u");
++    }
++
+     public static boolean isThreeDsContent(String filename, String platform) {
+         String rom = lower(filename);
+@@ -154,10 +183,28 @@ public final class RetroArchCoreCatalog {
+     /** Built-in launch can use the library's platform for containers and shared disk extensions. */
+     public static List<Option> builtinPresets(String romFilename, String platform) {
+-        return builtinPresets(romFilename, platform, android.os.Build.SUPPORTED_64_BIT_ABIS != null
+-                && android.os.Build.SUPPORTED_64_BIT_ABIS.length > 0 && android.os.Process.is64Bit());
++        boolean arm64 = android.os.Build.SUPPORTED_64_BIT_ABIS != null
++                && android.os.Build.SUPPORTED_64_BIT_ABIS.length > 0 && android.os.Process.is64Bit();
++        return builtinPresets(romFilename, platform, arm64, android.os.Build.VERSION.SDK_INT);
+     }
+ 
+     static List<Option> builtinPresets(String romFilename, String platform, boolean arm64) {
++        return builtinPresets(romFilename, platform, arm64, 28);
++    }
++
++    static List<Option> builtinPresets(String romFilename, String platform, boolean arm64, int sdk) {
+         String rom = lower(romFilename);
++        boolean supportsPs3 = arm64 && sdk >= 30;
++        if (isPs3Platform(platform)) {
++            if (!supportsPs3 || (!rom.isEmpty() && !isPs3Image(rom))) return java.util.Collections.emptyList();
++            return java.util.Collections.singletonList(new Option(ARMSX3,
++                    SaveDeckApplication.textOr(R.string.loc_core_rec_prefix, "推荐 · ") + "ARMSX3", true));
++        }
++        boolean supportsPs2 = arm64 && sdk >= 28;
++        if (isPs2Platform(platform)) {
++            if (!supportsPs2 || (rom.contains(".") && !isPs2Image(rom)
++                    && !endsWithAny(rom, ".zip", ".7z", ".rar"))) return java.util.Collections.emptyList();
++            return java.util.Collections.singletonList(new Option(ARMSX2,
++                    SaveDeckApplication.textOr(R.string.loc_core_rec_prefix, "推荐 · ") + "ARMSX2", true));
++        }
+         if (isThreeDsContent(rom, platform)) {
+             if (!arm64 || rom.endsWith(".cia")) return java.util.Collections.emptyList();
+@@ -207,7 +254,11 @@ public final class RetroArchCoreCatalog {
+                 }
+             }
++            if (supportsPs2) result.add(new Option(ARMSX2, "PS2 · ARMSX2", false));
++            if (supportsPs3 && isPs3Image(rom)) result.add(new Option(ARMSX3, "PS3 · ARMSX3", false));
+             return result;
+         }
+         List<Option> result = presets(rom);
++        if (supportsPs2 && platformLookup.isEmpty() && isPs2Image(rom))
++            result.add(new Option(ARMSX2, "PS2 · ARMSX2", false));
+         if (recognizes(rom)) return result;
+         return result.stream().map(option -> new Option(option.filename, option.label, false))
+@@ -305,4 +356,6 @@ public final class RetroArchCoreCatalog {
+             case "melondsds_hd": return "melonDS HD";
+             case "azaharplus": return "Azahar Plus";
++            case "armsx2": return "ARMSX2";
++            case ARMSX3: return "ARMSX3";
+             case "melondsds": return "melonDS DS";
+             case "desmume": return "DeSmuME";
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java b/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
+index 65d40d7a..bb04b0d8 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
+@@ -1,3 +1,4 @@
+ package com.savedeck.app.player;
++import com.savedeck.app.BuildConfig;
+ import com.savedeck.app.SaveDeckApplication;
+ import com.savedeck.app.R;
+@@ -79,4 +80,6 @@ public final class BuiltinCoreManager {
+     public static File coreFile(Context context, String coreFilename) {
+         String safe = sanitizeCoreFilename(coreFilename);
++        if (RetroArchCoreCatalog.ARMSX3.equals(safe)) return new File(Armsx3Core.directory(context), safe);
++        if (bundledArmsx2(safe)) return new File(coresDir(context), "offline-" + Armsx2System.REVISION + "-" + safe);
+         // Separate cloud copies from the previous APK-bundled prototype.
+         return new File(coresDir(context), RetroArchCoreCatalog.DS_HD.equals(safe) ? "cloud-" + safe : safe);
+@@ -84,4 +87,5 @@ public final class BuiltinCoreManager {
+ 
+     public static boolean isCoreInstalled(Context context, String coreFilename) {
++        if (RetroArchCoreCatalog.ARMSX3.equals(coreFilename)) return Armsx3Core.installed(context);
+         File file = coreFile(context, coreFilename);
+         return isValidElf(file, preferredAbi());
+@@ -90,4 +94,5 @@ public final class BuiltinCoreManager {
+     public static String coreTag(String coreFilename) {
+         String name = sanitizeCoreFilename(coreFilename);
++        if (RetroArchCoreCatalog.ARMSX3.equals(name)) return "armsx3";
+         if (name.endsWith("_libretro_android.so")) {
+             return name.substring(0, name.length() - "_libretro_android.so".length());
+@@ -103,4 +108,6 @@ public final class BuiltinCoreManager {
+ 
+     public static String defaultCoreFor(String romFilename, String platform) {
++        if (RetroArchCoreCatalog.isPs3Platform(platform)) return RetroArchCoreCatalog.ARMSX3;
++        if (RetroArchCoreCatalog.isPs2Platform(platform)) return RetroArchCoreCatalog.ARMSX2;
+         // Keep imported 3DS entries on the 3DS launch path, including unsupported devices.
+         if (RetroArchCoreCatalog.isThreeDsContent(romFilename, platform)) return RetroArchCoreCatalog.AZAHAR_PLUS;
+@@ -164,6 +171,17 @@ public final class BuiltinCoreManager {
+     }
+ 
++    static void checkArmsx2Device(Context context) throws IOException {
++        if (!Process.is64Bit() || android.os.Build.VERSION.SDK_INT < 28)
++            throw new IOException(context.getString(R.string.loc_core_armsx2_requirements));
++    }
++
++    private static boolean bundledArmsx2(String name) {
++        return BuildConfig.ARMSX2_OFFLINE && RetroArchCoreCatalog.ARMSX2.equals(name);
++    }
++
+     public static File ensureCoreReady(Context context, String coreFilename, ProgressListener listener) throws IOException {
+         String safe = sanitizeCoreFilename(coreFilename);
++        if (RetroArchCoreCatalog.ARMSX3.equals(safe)) return Armsx3Core.ensureInstalled(context, listener);
++        if (RetroArchCoreCatalog.ARMSX2.equals(safe)) checkArmsx2Device(context);
+         if (RetroArchCoreCatalog.AZAHAR_PLUS.equals(safe) && !"arm64-v8a".equals(preferredAbi())) {
+             throw new IOException(context.getString(R.string.loc_core_azahar_requirements));
+@@ -173,4 +191,5 @@ public final class BuiltinCoreManager {
+             return refreshCore(context, safe, listener);
+         }
++        if (bundledArmsx2(safe)) return target;
+         String abi = preferredAbi();
+         if (listener != null) {
+@@ -236,5 +255,12 @@ public final class BuiltinCoreManager {
+         try {
+             checkDownloadInterrupted();
+-            String mirrorSha = downloadCore(abi, safe, friendly, pending, listener);
++            String mirrorSha = null;
++            if (bundledArmsx2(safe)) {
++                try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(context.getAssets().open(safe + ".zip")))) {
++                    copyCoreMember(zip, pending, safe);
++                }
++            } else {
++                mirrorSha = downloadCore(abi, safe, friendly, pending, listener);
++            }
+             checkDownloadInterrupted();
+             if (listener != null) listener.onProgress(SaveDeckApplication.textOr(R.string.loc_core_verifying_installing, "正在校验并安装核心…"), -1);
+@@ -423,5 +449,5 @@ public final class BuiltinCoreManager {
+     }
+ 
+-    private static void deleteTemporary(File file) {
++    static void deleteTemporary(File file) {
+         File[] children = Files.isSymbolicLink(file.toPath()) ? null : file.listFiles();
+         if (children != null) for (File child : children) deleteTemporary(child);
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java b/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java
+index bbedaa01..e46670af 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java
+@@ -58,4 +58,11 @@ final class BuiltinCoreMirror {
+     static void download(Archive archive, String name, File pending, BuiltinCoreManager.ProgressListener listener)
+             throws IOException {
++        download(archive, listener, zip -> BuiltinCoreManager.copyCoreMember(zip, pending, name));
++    }
++
++    interface Extractor { void extract(ZipInputStream zip) throws IOException; }
++
++    static void download(Archive archive, BuiltinCoreManager.ProgressListener listener, Extractor extractor)
++            throws IOException {
+         Request download = new Request.Builder().url(archive.url).header("Accept-Encoding", "identity").build();
+         try (Response response = DOWNLOAD.newCall(download).execute()) {
+@@ -65,5 +72,5 @@ final class BuiltinCoreMirror {
+                 throw new IOException(SaveDeckApplication.textOr(R.string.loc_core_mirror_archive_mismatch, "核心资源压缩包大小不符或暂不可用"));
+             }
+-            extractVerified(body, archive.sha256, pending, name, listener);
++            extractVerified(body, archive.sha256, listener, extractor);
+         }
+     }
+@@ -92,4 +99,9 @@ final class BuiltinCoreMirror {
+     static void extractVerified(ResponseBody body, String expectedSha, File pending, String name,
+                                 BuiltinCoreManager.ProgressListener listener) throws IOException {
++        extractVerified(body, expectedSha, listener, zip -> BuiltinCoreManager.copyCoreMember(zip, pending, name));
++    }
++
++    private static void extractVerified(ResponseBody body, String expectedSha,
++                                        BuiltinCoreManager.ProgressListener listener, Extractor extractor) throws IOException {
+         MessageDigest sha;
+         try {
+@@ -101,5 +113,5 @@ final class BuiltinCoreMirror {
+                      new BufferedInputStream(BuiltinCoreManager.coreDownloadStream(body, listener)), sha);
+              ZipInputStream zip = new ZipInputStream(input)) {
+-            BuiltinCoreManager.copyCoreMember(zip, pending, name);
++            extractor.extract(zip);
+             // The checksum covers the entire ZIP, including the central directory after the library.
+             byte[] buffer = new byte[64 * 1024];
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
+index 81af645f..2723e3d2 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
+@@ -218,5 +218,6 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+                                       String coreFilename, String platform, String title,
+                                       long totalPlayTimeMs, String appearanceThemeName) {
+-        Intent intent = new Intent(context, BuiltinPlayerActivity.class);
++        Intent intent = new Intent(context, RetroArchCoreCatalog.ARMSX3.equals(coreFilename)
++                ? Armsx3PlayerActivity.class : BuiltinPlayerActivity.class);
+         intent.putExtra(EXTRA_ROM_PATH, romPath == null ? "" : romPath);
+         intent.putExtra(EXTRA_ROM_URI, romUri == null ? "" : romUri);
+@@ -906,4 +907,20 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+                 return;
+             }
++            File biosDir = BuiltinCoreManager.biosDir(this);
++            boolean armsx2 = RetroArchCoreCatalog.ARMSX2.equals(coreFilename);
++            if (armsx2) {
++                BuiltinCoreManager.checkArmsx2Device(this);
++                // The core enumerates BIOS files in retro_set_environment, before loading the disc.
++                lastBiosDir = biosDir;
++                BuiltinBiosCatalog.Requirement req = BuiltinBiosCatalog.detectPreLaunch(platform, coreTag, null, biosDir);
++                if (BuiltinBiosCatalog.checkBios(req, biosDir, null) != BuiltinBiosCatalog.Status.READY) {
++                    promptBiosRequired(sessionId, req, biosDir, false);
++                    return;
++                }
++                if (!Armsx2System.ready(biosDir)) {
++                    progress.onProgress(text(R.string.ui_loading_core), -1);
++                    Armsx2System.install(biosDir, getAssets().open(Armsx2System.ASSET));
++                }
++            }
+             boolean cached = BuiltinCoreManager.isCoreInstalled(this, coreFilename);
+             File coreFile = BuiltinCoreManager.ensureCoreReady(this, coreFilename, progress);
+@@ -913,5 +930,4 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+             SavePlayerNative.nativeSetSavedOptions(prefs.serializedCoreOptions() + "\n"
+                     + NdsScreenOptions.coreOverrides(coreTag));
+-            File biosDir = BuiltinCoreManager.biosDir(this);
+             String coreErr = loadCore(coreFile, biosDir);
+             if (coreErr != null && !coreErr.isEmpty() && cached && running.get()) {
+@@ -949,5 +965,5 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+             lastBiosDir = biosDir;
+             BuiltinBiosCatalog.prepareOptionalBios(coreTag, biosDir, prepared.file);
+-            BuiltinBiosCatalog.Requirement preCheck = BuiltinBiosCatalog.detectPreLaunch(
++            BuiltinBiosCatalog.Requirement preCheck = armsx2 ? null : BuiltinBiosCatalog.detectPreLaunch(
+                     platform, coreTag, prepared.file, biosDir);
+             if (preCheck != null) {
+@@ -1020,5 +1036,6 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+                     } else if (!autoSlot.matchesCore(coreTag)) {
+                         showToast(text(R.string.prompt_the_last_exit_state_was_created_by_a_dif));
+-                    } else if (saveStore.canAutoResume()) {
++                    } else if (saveStore.canAutoResume() && (!armsx2 || autoSlot.lastModified >
++                            com.savedeck.app.storage.Ps2SharedMemoryCards.restoreMarker(this).lastModified())) {
+                         pendingAutoLoad = true;
+                     }
+@@ -1110,5 +1127,10 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+                         });
+                     } else if (SystemClock.uptimeMillis() >= firstFrameDeadline) {
+-                        failAndFinish(sessionId, text(R.string.prompt_the_core_loaded_but_produced_no_picture));
++                        String message = text(R.string.prompt_the_core_loaded_but_produced_no_picture);
++                        if (armsx2) {
++                            String errors = SavePlayerNative.nativeCoreLoadErrors().trim();
++                            if (!errors.isEmpty()) message += "\n" + errors.substring(Math.max(0, errors.length() - 400));
++                        }
++                        failAndFinish(sessionId, message);
+                         return;
+                     }
+@@ -1122,6 +1144,6 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+                 }
+ 
+-                // Crash-guarded auto-load after first 3 warm-up frames
+-                if (pendingAutoLoad && frameCount >= 3) {
++                // ARMSX2 boots asynchronously. Duplicate frames can arrive before the VM accepts states.
++                if (pendingAutoLoad && frameCount >= 3 && (!armsx2 || (coreReady && SavePlayerNative.nativeStateSize() > 0))) {
+                     pendingAutoLoad = false;
+                     byte[] autoBytes = saveStore.readSlot(BuiltinSaveStore.AUTO_SLOT);
+@@ -1246,5 +1268,9 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+         String message;
+         String importLabel;
+-        if (req.isNeoGeo) {
++        if ("ps2".equals(req.id)) {
++            title = text(R.string.bios_missing_title_generic, req.systemName);
++            message = text(R.string.loc_core_armsx2_bios);
++            importLabel = text(R.string.bios_import_action_generic);
++        } else if (req.isNeoGeo) {
+             title = text(invalid ? R.string.neogeo_bios_incomplete_title : R.string.neogeo_bios_missing_title);
+             message = text(invalid ? R.string.neogeo_bios_incomplete_message : R.string.neogeo_bios_missing_message);
+@@ -1329,5 +1355,5 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+         BuiltinBiosCatalog.Requirement req = pendingBiosRequirement;
+         if (!awaitingBios(req) || biosTransfer != null || importingLocalBios) return;
+-        if (req.isGeneric()) {
++        if (req.isGeneric() && !"ps2".equals(req.id)) {
+             if (userTriggered) resumeAfterBiosReady(req, req.primaryFilename);
+             return;
+@@ -1350,5 +1376,6 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+                         showToast(req.isNeoGeo
+                                 ? text(R.string.neogeo_bios_still_missing)
+-                                : text(R.string.bios_still_missing, req.relativeDirDisplay(), req.primaryFilename));
++                                : text(R.string.bios_still_missing, req.relativeDirDisplay(),
++                                        req.primaryFilename.isEmpty() ? "BIOS" : req.primaryFilename));
+                     }
+                 }

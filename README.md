@@ -1,3 +1,5 @@
+> **SaveDeck · ARMSX3** — [Android 接入源码、版本、构建和许可说明](savedeck/README.md) · [上游原始提交](https://github.com/ARMSX2/ARMSX3/tree/6e2d86b9efcfe60fbea345ced7c42441883f01c8)
+
 ARMSX3
 ======
 

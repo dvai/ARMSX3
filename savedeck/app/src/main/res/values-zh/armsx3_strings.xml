@@ -1,0 +1,20 @@
+<resources>
+    <string name="loc_core_armsx3_requirements">ARMSX3 需要 Android 11 或更高版本、64 位 ARMv8.1（LSE、RDM）和 Vulkan。请选择 PS3 ISO、CHD、M3U 或 EBOOT.BIN。PKG 和 .ps3 快捷方式请使用外部 ARMSX3。</string>
+    <string name="ps3_native_error">ARMSX3 无法启动，请检查设备是否支持 Vulkan 和 ARMv8.1。</string>
+    <string name="ps3_native_video">ARMSX3 使用原生 Vulkan 画面，暂不支持 SaveDeck 滤镜。</string>
+    <string name="ps3_resolution_failed">ARMSX3 未能应用所选分辨率，游戏将沿用核心当前设置。</string>
+    <string name="ps3_firmware_title">需要安装 PS3 固件</string>
+    <string name="ps3_firmware_message">请导入索尼官方 PS3 系统更新文件 PS3UPDAT.PUP，或将文件放到下方路径后重新检测。首次安装需要编译固件，可能需要几分钟。</string>
+    <string name="ps3_firmware_invalid">无法安装固件，请确认 PS3UPDAT.PUP 文件完整且设备空间充足，然后重新导入。</string>
+    <string name="ps3_firmware_pick">导入固件</string>
+    <string name="ps3_compiling">正在编译 PS3 固件…</string>
+    <string name="ps3_installing">正在安装 PS3 固件…</string>
+    <string name="ps3_compile_timeout">固件编译超时，请关闭 SaveDeck 后重新启动游戏。</string>
+    <string name="ps3_path_required">M3U 和 EBOOT.BIN 需要读取同一目录下的游戏文件。请授权访问整个游戏目录。</string>
+    <string name="ps3_booting">正在启动 PS3 游戏…</string>
+    <string name="ps3_frozen">ARMSX3 已停止响应，无法继续游戏。</string>
+    <string name="ps3_boot_failed">ARMSX3 无法启动游戏（错误码 %1$d）。</string>
+    <string name="ps3_closing">正在关闭游戏并写入存档…</string>
+    <string name="ps2_cards_builtin">PS2 共用记忆卡 · 内置</string>
+    <string name="ps2_cards_external">PS2 共用记忆卡 · 外部</string>
+</resources>

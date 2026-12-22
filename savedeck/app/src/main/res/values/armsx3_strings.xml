@@ -1,0 +1,20 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="loc_core_armsx3_requirements">ARMSX3 requires Android 11 or later, 64-bit ARMv8.1 (LSE and RDM), and Vulkan. Select a PS3 ISO, CHD, M3U or EBOOT.BIN. Use the external ARMSX3 app for PKG files and .ps3 shortcuts.</string>
+    <string name="ps3_native_error">ARMSX3 could not start. Check that your device supports Vulkan and ARMv8.1.</string>
+    <string name="ps3_native_video">ARMSX3 uses native Vulkan rendering. SaveDeck filters are unavailable.</string>
+    <string name="ps3_resolution_failed">ARMSX3 could not apply the selected resolution. The game will use the current core setting.</string>
+    <string name="ps3_firmware_title">PS3 firmware required</string>
+    <string name="ps3_firmware_message">Import the official Sony PS3 system update file PS3UPDAT.PUP, or place it at the path below and check again. Initial compilation may take several minutes.</string>
+    <string name="ps3_firmware_invalid">Unable to install firmware. Check the PS3UPDAT.PUP file and available storage, then import again.</string>
+    <string name="ps3_firmware_pick">Import firmware</string>
+    <string name="ps3_compiling">Compiling PS3 firmware…</string>
+    <string name="ps3_installing">Installing PS3 firmware…</string>
+    <string name="ps3_compile_timeout">Firmware compilation timed out. Close SaveDeck and launch the game again.</string>
+    <string name="ps3_path_required">M3U and EBOOT.BIN require access to the other game files. Grant direct access to the entire game folder.</string>
+    <string name="ps3_booting">Starting PS3 game…</string>
+    <string name="ps3_frozen">ARMSX3 stopped responding and cannot resume this game.</string>
+    <string name="ps3_boot_failed">ARMSX3 could not start the game (error %1$d).</string>
+    <string name="ps3_closing">Closing the game and saving progress…</string>
+    <string name="ps2_cards_builtin">PS2 memory cards · Built-in</string>
+    <string name="ps2_cards_external">PS2 memory cards · External</string>
+</resources>
