@@ -1,3 +1,5 @@
+> **SaveDeck · ARMSX3** · [对应分发版本的源码、接入改动、构建与许可说明](https://github.com/dvai/ARMSX3/tree/codex/savedeck-1.8.2/savedeck) · [SaveDeck 版本分支](https://github.com/dvai/ARMSX3/tree/codex/savedeck-1.8.2)
+
 ARMSX3
 ======
 
